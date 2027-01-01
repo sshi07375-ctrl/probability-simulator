@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172554">
+<title>確率シミュレーター</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f4f6fb;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh}
+header{background:linear-gradient(135deg,#172554,#2563eb);color:#fff;padding:24px 18px 28px}
+header .wrap,main{max-width:980px;margin:auto}
+h1{font-size:clamp(1.5rem,4vw,2rem);margin:0 0 7px}
+header p{margin:0;color:#dbeafe;font-size:.94rem}
+main{padding:18px 14px 48px}
+.panel{background:#fff;border:1px solid #e3e8f2;border-radius:16px;padding:17px;margin:0 0 15px;box-shadow:0 3px 12px #18284b0a}
+h2{font-size:1.08rem;margin:0 0 14px}
+h3{font-size:.96rem;margin:15px 0 9px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{min-width:0}
+label{display:block;font-size:.84rem;font-weight:650;margin-bottom:6px;color:#34415a}
+input,select,button{font:inherit}
+input[type=number],input[type=text],select{width:100%;min-height:43px;border:1px solid #cbd5e1;border-radius:9px;padding:9px 10px;background:#fff;color:#172033}
+input:focus,select:focus{outline:2px solid #93c5fd;border-color:#2563eb}
+small,.muted{color:#64748b;font-size:.82rem}
+button{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer;min-height:42px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:#2563eb;color:white}.secondary{background:#e8eefb;color:#1e40af}.danger{background:#fee2e2;color:#991b1b}.plain{background:#f1f5f9;color:#334155}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.item-head,.item-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(90px,.8fr) 42px;gap:8px;align-items:center}
+.item-head{font-size:.78rem;color:#64748b;padding:0 2px 6px}
+.item-row{margin-bottom:8px}
+.remove{padding:0;width:42px;min-height:42px}
+.total{font-weight:750;margin-top:9px;font-size:.9rem}
+.status{border-radius:12px;background:#eff6ff;padding:13px;margin:12px 0;color:#1e3a8a}
+.progress{height:9px;background:#dbeafe;border-radius:20px;overflow:hidden;margin:8px 0}
+.progress>div{height:100%;background:#2563eb;width:0;transition:width .2s}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:#f8fafc;border:1px solid #e8edf5;border-radius:11px;padding:11px}
+.stat b{display:block;font-size:1.15rem;margin-top:4px;overflow-wrap:anywhere}
+.stat span{font-size:.76rem;color:#64748b}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86rem;min-width:540px}
+th,td{text-align:right;padding:10px 9px;border-bottom:1px solid #e8edf5;white-space:nowrap}
+th{background:#f8fafc;color:#475569;font-weight:700}
+th:first-child,td:first-child{text-align:left}
+.empty{padding:22px;text-align:center;color:#64748b;background:#f8fafc;border-radius:10px}
+.inline{display:flex;gap:8px;align-items:center}
+.inline>*{flex:1}
+.checkline{display:flex;align-items:center;gap:9px;margin:8px 0}
+.checkline input{width:18px;height:18px}
+.note{font-size:.8rem;color:#64748b;line-height:1.55;margin-top:10px}
+hr{border:0;border-top:1px solid #edf0f5;margin:15px 0}
+footer{text-align:center;color:#64748b;font-size:.78rem;padding:0 15px 25px}
+@media(max-width:600px){header{padding:20px 15px 23px}.grid{grid-template-columns:1fr}.panel{padding:14px}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}.item-head,.item-row{grid-template-columns:minmax(0,1.2fr) minmax(88px,.8fr) 42px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>確率シミュレーター</h1><p>条件を設定して抽選を繰り返し、達成した試行を集めます。</p></div></header>
+<main>
+<section class="panel">
+<h2>1. 抽選設定</h2>
+<div class="grid">
+<div class="field"><label for="pulls">1試行あたりの抽選回数</label><input id="pulls" type="number" min="1" max="10000000" step="1" value="1000"></div>
+<div class="field"><label for="goal">集める成功試行数</label><input id="goal" type="number" min="1" max="100000" step="1" value="10"></div>
+<div class="field"><label for="target">達成条件の対象項目</label><select id="target"></select></div>
+<div class="field"><label for="threshold">必要な出現回数（以上）</label><input id="threshold" type="number" min="0" step="1" value="10"></div>
+</div>
+<h3>抽選項目と確率</h3>
+<div class="item-head"><span>項目名</span><span>確率（%）</span><span></span></div>
+<div id="items"></div>
+<div class="total" id="total">確率合計：100.0000%</div>
+<div class="actions"><button class="secondary" id="addItem">＋ 項目を追加</button><button class="plain" id="resetItems">初期設定に戻す</button></div>
+<p class="note">確率の合計が100%になる設定で実行できます。確率は小数で入力できます。</p>
+</section>
+
+<section class="panel">
+<h2>2. プリセット</h2>
+<div class="grid">
+<div class="field"><label for="presetSelect">保存済みプリセット</label><select id="presetSelect"><option value="">プリセットを選択</option></select></div>
+<div class="field"><label for="presetName">プリセット名</label><input id="presetName" type="text" maxlength="60" placeholder="例：レア1検証"></div>
+</div>
+<div class="actions"><button class="primary" id="savePreset">現在の設定を保存</button><button class="secondary" id="loadPreset">読み込む</button><button class="plain" id="renamePreset">名前変更</button><button class="danger" id="deletePreset">削除</button></div>
+<p class="note">プリセットはこのブラウザ内に保存されます。iPhone SafariとWindows Edgeの間では同期されません。ブラウザのサイトデータを消去すると失われる場合があります。</p>
+</section>
+
+<section class="panel">
+<h2>3. 通知音</h2>
+<label class="checkline"><input id="soundOn" type="checkbox" checked> 条件達成時に通知音を鳴らす</label>
+<div class="grid">
+<div class="field"><label for="soundMode">通知タイミング</label><select id="soundMode"><option value="every">成功するたびに鳴らす</option><option value="final">最後の成功時だけ鳴らす</option></select></div>
+<div class="field"><label for="soundType">音の種類</label><select id="soundType"><option value="ping">ピコン（短い音）</option><option value="melody">ピロリン（短いメロディー）</option><option value="double">ポンポン（2回音）</option></select></div>
+<div class="field"><label for="volume">音量：<span id="volumeLabel">50%</span></label><input id="volume" type="range" min="0" max="100" value="50" style="width:100%;min-height:40px"></div>
+</div>
+<div class="actions"><button class="secondary" id="previewSound">通知音を試聴／有効化</button></div>
+<p class="note">iPhone Safariでは、最初に試聴ボタンを押すと音を有効にできます。端末やブラウザの消音・音量設定によって聞こえ方が変わります。</p>
+</section>
+
+<section class="panel">
+<h2>4. シミュレーション</h2>
+<div class="actions"><button class="primary" id="start">シミュレーション開始</button><button class="secondary" id="pause" disabled>一時停止</button><button class="plain" id="resume" disabled>再開</button><button class="danger" id="stop" disabled>停止</button><button class="plain" id="resetRun">結果をリセット</button></div>
+<div class="status" aria-live="polite">
+<strong id="runState">待機中</strong>
+<div class="progress"><div id="progressBar"></div></div>
+<span id="progressText">成功 0 / 10回</span>
+</div>
+<div class="stats">
+<div class="stat"><span>成功した試行</span><b id="successCount">0</b></div>
+<div class="stat"><span>実行した試行</span><b id="trialCount">0</b></div>
+<div class="stat"><span>累計抽選回数</span><b id="totalPullCount">0</b></div>
+</div>
+<p class="note">Safariを離れる・画面をロックするなどしてページが非表示になると一時停止し、戻ると自動再開します。手動で停止した場合は自動再開しません。ページが再読み込み・破棄された場合は、最後に保存された完了試行から復元します。</p>
+</section>
+
+<section class="panel">
+<h2>5. 成功した試行の結果一覧</h2>
+<div class="table-wrap" id="results"><div class="empty">まだ成功した試行はありません。</div></div>
+<div class="note" id="resultSummary"></div>
+</section>
+</main>
+<footer>データは原則として利用中のブラウザ内に保存されます。</footer>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const PRESETS='probSimPresets_v2', STATE='probSimRunState_v2', SETTINGS='probSimSoundSettings_v2';
+let items=[{name:'レア1',prob:0.3},{name:'レア2',prob:5},{name:'レア3',prob:25},{name:'レア4',prob:69.7}];
+let results=[],trials=0,totalPulls=0,successes=0;
+let running=false,paused=false,manualStop=false,hiddenPause=false,runToken=0;
+let audioContext=null;
+const defaults=()=>({pulls:1000,goal:10,target:0,threshold:10,items:items.map(x=>({...x}))});
+function safeInt(v,min,max){const n=Number(v);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):min}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderItems(){
+ $('items').innerHTML='';
+ items.forEach((it,i)=>{
+  const row=document.createElement('div');row.className='item-row';
+  row.innerHTML=`<input type="text" aria-label="項目名 ${i+1}" maxlength="50" value="${escapeHtml(it.name)}"><input type="number" aria-label="確率 ${i+1}" min="0" max="100" step="any" value="${it.prob}"><button class="danger remove" type="button" aria-label="項目を削除">×</button>`;
+  const [name,prob,del]=row.querySelectorAll('input,button');
+  name.addEventListener('input',()=>{items[i].name=name.value;updateTarget();});
+  prob.addEventListener('input',()=>{items[i].prob=Number(prob.value);updateTotal();});
+  del.addEventListener('click',()=>{if(items.length<=2){alert('項目は最低2つ必要です。');return;}items.splice(i,1);renderItems();});
+  $('items').appendChild(row);
+ });
+ updateTarget();updateTotal();
+}
+function updateTarget(){const old=Number($('target').value);$('target').innerHTML=items.map((x,i)=>`<option value="${i}">${escapeHtml(x.name||'項目'+(i+1))}</option>`).join('');$('target').value=String(Math.min(Number.isInteger(old)?old:0,items.length-1));}
+function updateTotal(){const sum=items.reduce((a,x)=>a+(Number.isFinite(x.prob)?x.prob:0),0);$('total').textContent='確率合計：'+sum.toFixed(4)+'%';$('total').style.color=Math.abs(sum-100)<0.000001?'#15803d':'#b45309';}
+function getConfig(){
+ const pulls=safeInt($('pulls').value,1,10000000),goal=safeInt($('goal').value,1,100000),threshold=safeInt($('threshold').value,0,10000000);
+ const sum=items.reduce((a,x)=>a+x.prob,0);
+ if(items.length<2)throw Error('抽選項目は2つ以上必要です。');
+ if(items.some(x=>!x.name.trim()))throw Error('項目名を入力してください。');
+ if(items.some(x=>!Number.isFinite(x.prob)||x.prob<0||x.prob>100))throw Error('確率は0〜100%で入力してください。');
+ if(Math.abs(sum-100)>0.000001)throw Error('確率の合計を100%にしてください（現在 '+sum.toFixed(4)+'%）。');
+ if(threshold>pulls)throw Error('必要な出現回数は1試行あたりの抽選回数以下にしてください。');
+ return {pulls,goal,target:safeInt($('target').value,0,items.length-1),threshold,items:items.map(x=>({name:x.name.trim(),prob:x.prob}))};
+}
+function getFormConfig(){return {pulls:Number($('pulls').value),goal:Number($('goal').value),target:Number($('target').value),threshold:Number($('threshold').value),items:items.map(x=>({...x}))};}
+function applyConfig(c){
+ $('pulls').value=c.pulls;$('goal').value=c.goal;$('threshold').value=c.threshold;
+ items=c.items.map(x=>({name:x.name,prob:x.prob}));renderItems();$('target').value=String(Math.min(c.target,items.length-1));
+}
+function updateButtons(){
+ $('start').disabled=running||(!manualStop&&successes>=Number($('goal').value));
+ $('pause').disabled=!running||paused;$('resume').disabled=!running||!paused;$('stop').disabled=!running;
+}
+function drawResults(){
+ if(!results.length){$('results').innerHTML='<div class="empty">まだ成功した試行はありません。</div>';$('resultSummary').textContent='';return;}
+ const names=results[0].counts.map(x=>x.name);
+ let html='<table><thead><tr><th>成功番号</th><th>試行番号</th><th>その試行の抽選回数</th><th>累計抽選回数</th>'+names.map(n=>'<th>'+escapeHtml(n)+'</th>').join('')+'</tr></thead><tbody>';
+ results.forEach(r=>{html+='<tr><td>'+r.successNo+'</td><td>'+r.trialNo.toLocaleString('ja-JP')+'</td><td>'+r.pulls.toLocaleString('ja-JP')+'</td><td>'+r.cumulative.toLocaleString('ja-JP')+'</td>'+r.counts.map(c=>'<td>'+c.count.toLocaleString('ja-JP')+'</td>').join('')+'</tr>';});
+ $('results').innerHTML=html+'</tbody></table>';
+ $('resultSummary').textContent='成功試行 '+successes.toLocaleString('ja-JP')+'回 ／ 実行試行 '+trials.toLocaleString('ja-JP')+'回 ／ 累計抽選 '+totalPulls.toLocaleString('ja-JP')+'回';
+}
+function updateStats(){
+ $('successCount').textContent=successes.toLocaleString('ja-JP');$('trialCount').textContent=trials.toLocaleString('ja-JP');$('totalPullCount').textContent=totalPulls.toLocaleString('ja-JP');
+ const goal=Math.max(1,Number($('goal').value)||1);$('progressBar').style.width=Math.min(100,successes/goal*100)+'%';$('progressText').textContent='成功 '+successes.toLocaleString('ja-JP')+' / '+goal.toLocaleString('ja-JP')+'回';
+ drawResults();updateButtons();
+}
+function saveRun(status){
+ try{localStorage.setItem(STATE,JSON.stringify({version:2,status,config:activeConfig||getFormConfig(),results,trials,totalPulls,successes,manualStop}));}catch(e){$('runState').textContent='保存できませんでした（ブラウザ容量・設定を確認してください）';}
+}
+let activeConfig=null;
+function restoreRun(){
+ try{const s=JSON.parse(localStorage.getItem(STATE)||'null');if(!s||s.version!==2)return;
+  if(s.config&&Array.isArray(s.config.items)){applyConfig(s.config);activeConfig=s.config;}
+  results=Array.isArray(s.results)?s.results:[];trials=safeInt(s.trials,0,Number.MAX_SAFE_INTEGER);totalPulls=safeInt(s.totalPulls,0,Number.MAX_SAFE_INTEGER);successes=safeInt(s.successes,0,Number.MAX_SAFE_INTEGER);manualStop=!!s.manualStop;
+  updateStats();
+  if(s.status==='running'||s.status==='paused'){paused=true;running=true;hiddenPause=true;$('runState').textContent='前回の実行を復元しました。一時停止中です。再開ボタンを押してください。';}
+  else if(s.status==='done')$('runState').textContent='前回のシミュレーションは完了しています。';
+  else if(s.status==='stopped')$('runState').textContent='前回のシミュレーションは停止しています。';
+  updateButtons();
+ }catch(e){}
+}
+function sampleTrial(cfg){
+ const counts=cfg.items.map(()=>0);
+ const cumulative=[];let s=0;cfg.items.forEach(x=>{s+=x.prob/100;cumulative.push(s);});
+ for(let k=0;k<cfg.pulls;k++){const r=Math.random();let idx=cumulative.findIndex(v=>r<v);if(idx<0)idx=cumulative.length-1;counts[idx]++;}
+ return counts;
+}
+function playSound(){
+ if(!$('soundOn').checked)return;
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!audioContext)audioContext=new AC();
+  if(audioContext.state==='suspended')audioContext.resume();
+  const vol=Number($('volume').value)/100*.22,now=audioContext.currentTime,type=$('soundType').value;
+  const tones=type==='melody'?[[660,0,.12],[880,.13,.14],[1175,.29,.2]]:type==='double'?[[740,0,.11],[740,.2,.11]]:[[880,0,.16]];
+  tones.forEach(([freq,delay,dur])=>{const o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,now+delay);g.gain.linearRampToValueAtTime(vol,now+delay+.015);g.gain.exponentialRampToValueAtTime(.001,now+delay+dur);o.connect(g);g.connect(audioContext.destination);o.start(now+delay);o.stop(now+delay+dur+.02);});
+ }catch(e){}
+}
+function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+async function loop(token){
+ while(running&&token===runToken&&!paused&&successes<activeConfig.goal){
+  const counts=sampleTrial(activeConfig);trials++;totalPulls+=activeConfig.pulls;
+  if(counts[activeConfig.target]>=activeConfig.threshold){
+   successes++;results.push({successNo:successes,trialNo:trials,pulls:activeConfig.pulls,cumulative:totalPulls,counts:counts.map((count,i)=>({name:activeConfig.items[i].name,count}))});
+   if($('soundMode').value==='every'||successes>=activeConfig.goal)playSound();
+  }
+  updateStats();saveRun('running');
+  if(trials%10===0)await wait(0);
+  if(document.hidden){paused=true;hiddenPause=true;running=true;$('runState').textContent='Safariが非表示のため一時停止中です。戻ると再開します。';saveRun('paused');updateButtons();return;}
+ }
+ if(token!==runToken)return;
+ if(successes>=activeConfig.goal){running=false;paused=false;manualStop=false;$('runState').textContent='目標回数に到達しました。シミュレーション完了！';saveRun('done');}
+ updateButtons();
+}
+function startRun(){
+ if(running)return;
+ try{activeConfig=getConfig();}catch(e){alert(e.message);return;}
+ if(successes>=activeConfig.goal){alert('目標成功回数に到達済みです。結果をリセットしてから開始してください。');return;}
+ manualStop=false;running=true;paused=false;hiddenPause=false;runToken++;$('runState').textContent='シミュレーション実行中';saveRun('running');updateButtons();loop(runToken);
+}
+function pauseRun(){if(!running)return;paused=true;$('runState').textContent='一時停止中';saveRun('paused');updateButtons();}
+function resumeRun(){
+ if(!running||!paused)return;
+ if(document.hidden){$('runState').textContent='Safariを表示すると再開します。';return;}
+ paused=false;hiddenPause=false;$('runState').textContent='シミュレーション実行中';saveRun('running');updateButtons();loop(runToken);
+}
+function stopRun(){if(!running)return;running=false;paused=false;manualStop=true;runToken++;$('runState').textContent='手動停止しました。再開ボタンで続きから再開できます。';saveRun('stopped');updateButtons();$('resume').disabled=false;}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&running&&!paused){paused=true;hiddenPause=true;$('runState').textContent='Safariが非表示のため一時停止中です。';saveRun('paused');updateButtons();}
+ else if(!document.hidden&&running&&paused&&hiddenPause){resumeRun();}
+});
+window.addEventListener('pagehide',()=>{if(running)saveRun('paused');});
+window.addEventListener('pageshow',()=>{if(running&&paused&&hiddenPause&&!document.hidden)resumeRun();});
+
+function readPresets(){try{return JSON.parse(localStorage.getItem(PRESETS)||'{}')||{};}catch(e){return {};}}
+function refreshPresets(selectName=''){
+ const p=readPresets();$('presetSelect').innerHTML='<option value="">プリセットを選択</option>'+Object.keys(p).sort().map(n=>'<option value="'+escapeHtml(n)+'">'+escapeHtml(n)+'</option>').join('');
+ if(selectName&&p[selectName])$('presetSelect').value=selectName;
+}
+$('savePreset').onclick=()=>{const name=$('presetName').value.trim();if(!name){alert('プリセット名を入力してください。');return;}let p=readPresets();if(p[name]&&!confirm('同じ名前のプリセットを上書きしますか？'))return;p[name]=getFormConfig();localStorage.setItem(PRESETS,JSON.stringify(p));refreshPresets(name);alert('プリセットを保存しました。');};
+$('loadPreset').onclick=()=>{const name=$('presetSelect').value,p=readPresets();if(!name||!p[name]){alert('読み込むプリセットを選択してください。');return;}if(running){alert('実行中は設定を読み込めません。先に停止してください。');return;}applyConfig(p[name]);$('presetName').value=name;};
+$('renamePreset').onclick=()=>{const old=$('presetSelect').value,name=$('presetName').value.trim(),p=readPresets();if(!old||!p[old]||!name){alert('変更元を選択し、新しい名前を入力してください。');return;}if(name!==old&&p[name]){alert('その名前は既に使われています。');return;}p[name]=p[old];if(name!==old)delete p[old];localStorage.setItem(PRESETS,JSON.stringify(p));refreshPresets(name);alert('名前を変更しました。');};
+$('deletePreset').onclick=()=>{const name=$('presetSelect').value,p=readPresets();if(!name||!p[name]){alert('削除するプリセットを選択してください。');return;}if(!confirm('「'+name+'」を削除しますか？'))return;delete p[name];localStorage.setItem(PRESETS,JSON.stringify(p));refreshPresets();$('presetName').value='';};
+$('presetSelect').onchange=()=>{$('presetName').value=$('presetSelect').value;};
+$('addItem').onclick=()=>{items.push({name:'項目'+(items.length+1),prob:0});renderItems();const inputs=$('items').querySelectorAll('input[type=text]');inputs[inputs.length-1].focus();};
+$('resetItems').onclick=()=>{if(running){alert('実行中は変更できません。');return;}items=[{name:'レア1',prob:0.3},{name:'レア2',prob:5},{name:'レア3',prob:25},{name:'レア4',prob:69.7}];renderItems();$('target').value='0';$('threshold').value=10;};
+$('start').onclick=startRun;$('pause').onclick=pauseRun;$('resume').onclick=()=>{if(manualStop){manualStop=false;running=true;paused=false;runToken++;$('runState').textContent='シミュレーション再開中';saveRun('running');updateButtons();loop(runToken);}else resumeRun();};$('stop').onclick=stopRun;
+$('resetRun').onclick=()=>{if(running){alert('実行中は停止してからリセットしてください。');return;}runToken++;results=[];trials=0;totalPulls=0;successes=0;manualStop=false;running=false;paused=false;hiddenPause=false;activeConfig=null;localStorage.removeItem(STATE);$('runState').textContent='リセットしました。待機中';updateStats();updateButtons();};
+$('volume').oninput=()=>$('volumeLabel').textContent=$('volume').value+'%';
+$('previewSound').onclick=()=>{playSound();};
+$('soundOn').onchange=saveSoundSettings;$('soundMode').onchange=saveSoundSettings;$('soundType').onchange=saveSoundSettings;$('volume').onchange=saveSoundSettings;
+function saveSoundSettings(){localStorage.setItem(SETTINGS,JSON.stringify({on:$('soundOn').checked,mode:$('soundMode').value,type:$('soundType').value,volume:$('volume').value}));}
+function loadSoundSettings(){try{const s=JSON.parse(localStorage.getItem(SETTINGS)||'null');if(!s)return;$('soundOn').checked=s.on!==false;$('soundMode').value=s.mode==='final'?'final':'every';$('soundType').value=['ping','melody','double'].includes(s.type)?s.type:'ping';$('volume').value=safeInt(s.volume,0,100);$('volumeLabel').textContent=$('volume').value+'%';}catch(e){}}
+renderItems();loadSoundSettings();refreshPresets();restoreRun();updateStats();updateButtons();
+})();
+</script>
+</body>
+</html>
